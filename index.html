@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Myitter</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f5f7fa; color: #1f2937; }
+    .app { max-width: 900px; margin: 0 auto; padding: 20px; }
+    .header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .cards, .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; }
+    .card, .panel { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .money { color: #16884a; font-weight: 700; font-size: 20px; }
+    input, select, button { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #d1d5db; border-radius: 8px; }
+    button { background: #16884a; color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #4b5563; width: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { padding: 10px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+    @media (max-width: 600px) { .cards, .grid { grid-template-columns: 1fr; } }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div>
+        <h1 style="margin:0">Daily Myitter</h1>
+        <small style="color:#6b7280">ယခင်ကျန်ငွေ / ပေးငွေ မှတ်တမ်း</small>
+      </div>
+      <div class="no-print" style="display:flex;gap:8px">
+        <button class="secondary" onclick="window.print()">Print</button>
+        <button class="secondary" onclick="resetAll()">Reset</button>
+      </div>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div>စုစုပေါင်း လက်ကျန်ငွေ</div>
+        <div id="totalBalance" class="money">0 Ks</div>
+      </div>
+      <div class="card">
+        <div>Customer အရေအတွက်</div>
+        <div id="customerCount" style="font-size:20px;font-weight:700">0</div>
+      </div>
+    </div>
+
+    <div class="grid no-print">
+      <form class="panel" onsubmit="addCustomer(event)">
+        <h3 style="margin-top:0">Customer ထည့်ရန်</h3>
+        <input id="custName" placeholder="Customer အမည်" required />
+        <input id="custPhone" placeholder="ဖုန်းနံပါတ် (ရွေးချယ်ရန်)" />
+        <button type="submit">ထည့်မည်</button>
+      </form>
+
+      <form class="panel" onsubmit="addTx(event)">
+        <h3 style="margin-top:0">စာရင်းသွင်းရန်</h3>
+        <select id="txCust"></select>
+        <select id="txType">
+          <option value="credit">ယခင်ကျန်ငွေ / အကြွေး</option>
+          <option value="payment">ပေးငွေ</option>
+        </select>
+        <input id="txAmount" type="number" min="1" placeholder="ပမာဏ (Ks)" required />
+        <input id="txNote" placeholder="မှတ်ချက်" />
+        <button type="submit">သိမ်းမည်</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+        <h3 style="margin:0">မှတ်တမ်းစာရင်း</h3>
+        <select id="filterCust" class="no-print" style="width:auto;margin:0" onchange="render()"></select>
+      </div>
+      <table>
+        <thead>
+          <tr><th>ရက်စွဲ</th><th>Customer</th><th>အမျိုးအစား</th><th>ပမာဏ</th></tr>
+        </thead>
+        <tbody id="txBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const KEY_C = 'dm_customers_v1';
+    const KEY_T = 'dm_tx_v1';
+    let customers = JSON.parse(localStorage.getItem(KEY_C) || '[{"id":"c1","name":"ကိုမောင်မောင်","phone":"09-123456"}]');
+    let txs = JSON.parse(localStorage.getItem(KEY_T) || '[]');
+
+    function save() {
+      localStorage.setItem(KEY_C, JSON.stringify(customers));
+      localStorage.setItem(KEY_T, JSON.stringify(txs));
+    }
+
+    function balanceOf(id) {
+      return txs.filter(t => t.customerId === id).reduce((s, t) => s + (t.type === 'credit' ? t.amount : -t.amount), 0);
+    }
+
+    function addCustomer(e) {
+      e.preventDefault();
+      const name = custName.value.trim();
+      if (!name) return;
+      customers.push({ id: 'c_' + Date.now(), name, phone: custPhone.value.trim() });
+      custName.value = ''; custPhone.value = '';
+      save(); render();
+    }
+
+    function addTx(e) {
+      e.preventDefault();
+      const amt = Number(txAmount.value);
+      if (!txCust.value || !amt) return;
+      txs.unshift({
+        id: 't_' + Date.now(),
+        customerId: txCust.value,
+        type: txType.value,
+        amount: amt,
+        note: txNote.value.trim(),
+        date: new Date().toLocaleDateString()
+      });
+      txAmount.value = ''; txNote.value = '';
+      save(); render();
+    }
+
+    function resetAll() {
+      if (!confirm('Demo data ပြန်ထည့်မလား?')) return;
+      localStorage.removeItem(KEY_C);
+      localStorage.removeItem(KEY_T);
+      location.reload();
+    }
+
+    function render() {
+      const prevSelect = txCust.value || customers[0]?.id || '';
+      const prevFilter = filterCust.value || 'ALL';
+
+      txCust.innerHTML = customers.map(c => `<option value="${c.id}">${c.name} (${balanceOf(c.id).toLocaleString()} Ks)</option>`).join('');
+      if (prevSelect) txCust.value = prevSelect;
+
+      filterCust.innerHTML = `<option value="ALL">အားလုံး</option>` + customers.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      filterCust.value = prevFilter;
+
+      const total = customers.reduce((s, c) => s + balanceOf(c.id), 0);
+      totalBalance.textContent = total.toLocaleString() + ' Ks';
+      customerCount.textContent = customers.length;
+
+      const rows = prevFilter === 'ALL' ? txs : txs.filter(t => t.customerId === prevFilter);
+      txBody.innerHTML = rows.length ? rows.map(t => {
+        const c = customers.find(x => x.id === t.customerId);
+        return `<tr>
+          <td>${t.date}</td>
+          <td>${c ? c.name : '-'}</td>
+          <td>${t.type === 'credit' ? 'ယခင်ကျန်ငွေ / အကြွေး' : 'ပေးငွေ'}</td>
+          <td class="money">${Number(t.amount || 0).toLocaleString()} Ks</td>
+        </tr>`;
+      }).join('') : `<tr><td colspan="4">မှတ်တမ်း မရှိသေးပါ။</td></tr>`;
+    }
+
+    render();
+  </script>
+</body>
+</html>
